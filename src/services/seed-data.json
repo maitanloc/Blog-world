@@ -1,0 +1,62 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Admin User",
+      "email": "admin@test.com",
+      "password": "123", 
+      "avatar": "https://ui-avatars.com/api/?name=Admin+User&background=0D8ABC&color=fff"
+    },
+    {
+      "id": 2,
+      "name": "Jane Reader",
+      "email": "jane@test.com",
+      "password": "123",
+      "avatar": "https://ui-avatars.com/api/?name=Jane+Reader&background=random"
+    }
+  ],
+  "posts": [
+    {
+      "id": 101,
+      "title": "Getting Started with Vue 3 and Vite",
+      "content": "Vue 3 is the latest version of the progressive JavaScript framework...",
+      "image": "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80",
+      "authorId": 1,
+      "authorName": "Admin User",
+      "authorAvatar": "https://ui-avatars.com/api/?name=Admin+User&background=0D8ABC&color=fff",
+      "createdAt": "2023-10-25T10:00:00.000Z",
+      "summary": "Everything you need to know about the new composition API.",
+      "comments": [
+         {
+             "id": 501,
+             "content": "Great article! Very helpful.",
+             "userId": 2,
+             "userName": "Jane Reader",
+             "userAvatar": "https://ui-avatars.com/api/?name=Jane+Reader&background=random",
+             "createdAt": "2023-10-25T12:00:00.000Z"
+         }
+      ]
+    },
+    {
+      "id": 102,
+      "title": "The Beauty of Bootstrap 5",
+      "content": "Bootstrap 5 removed jQuery and added vanilla JS support, making it faster and easier to use with frameworks like Vue...",
+      "image": "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=800&q=80",
+      "authorId": 1,
+      "authorName": "Admin User",
+      "authorAvatar": "https://ui-avatars.com/api/?name=Admin+User&background=0D8ABC&color=fff",
+      "createdAt": "2023-10-26T14:30:00.000Z",
+      "comments": []
+    },
+     {
+      "id": 103,
+      "title": "Exploring the World of Web Development",
+      "content": "Web development is constantly evolving. From static pages to complex SPAs...",
+      "authorId": 2,
+      "authorName": "Jane Reader",
+      "authorAvatar": "https://ui-avatars.com/api/?name=Jane+Reader&background=random",
+      "createdAt": "2023-10-27T09:15:00.000Z",
+       "comments": []
+    }
+  ]
+}
