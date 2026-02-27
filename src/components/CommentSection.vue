@@ -56,9 +56,11 @@
         :comment="c"
         :replies="getReplies(c.id)"
         :postId="postId"
+        :all-comments="comments"
         :depth="0"
         @react="onReact"
         @reply="onReply"
+        @quote="onQuote"
       />
     </div>
     <div v-if="totalCount === 0" class="text-center py-5" style="color: var(--text-muted)">
@@ -173,6 +175,12 @@ const submitReply = async () => {
 
 const onReact = ({ commentId, emoji }) => postStore.toggleCommentReaction(props.postId, commentId, emoji)
 const onReply = (comment) => { replyTo.value = comment; replyContent.value = '' }
+const onQuote = (comment) => {
+  replyTo.value = comment
+  // Prefix each line of the quoted comment with "> "
+  const quotedText = comment.content.split('\n').map(line => `> ${line}`).join('\n')
+  replyContent.value = `${quotedText}\n\n`
+}
 </script>
 
 <style scoped>

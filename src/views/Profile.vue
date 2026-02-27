@@ -24,9 +24,9 @@
 
         <!-- Avatar + Actions row -->
         <div class="px-4 pb-3">
-          <div class="d-flex justify-content-between align-items-end" style="margin-top: -52px;">
+          <div class="d-flex justify-content-between align-items-center">
             <!-- Avatar with edit overlay -->
-            <div class="profile-avatar-wrap position-relative" style="width: fit-content;">
+            <div class="profile-avatar-wrap position-relative" style="margin-top: -52px; width: fit-content; z-index: 2;">
               <img
                 :src="authStore.user?.avatar || defaultAvatar"
                 class="avatar avatar-2xl avatar-ring"
@@ -41,8 +41,8 @@
               </button>
             </div>
             <!-- Edit Profile Button -->
-            <div class="pb-2">
-              <button class="btn btn-outline-primary rounded-pill fw-bold px-4" @click="openEditModal('info')">
+            <div class="mt-2">
+              <button class="btn rounded-pill fw-bold px-4 fw-bolder btn-edit-profile" @click="openEditModal('info')">
                 <i class="bi bi-pencil me-2"></i>Chỉnh sửa
               </button>
             </div>
@@ -120,6 +120,20 @@
                 <div class="fw-bold" style="color: var(--text-primary)">{{ savedPosts.length }}</div>
                 <div class="text-xs" style="color: var(--text-muted)">Đã lưu</div>
               </button>
+            </div>
+
+            <!-- Achievements -->
+            <div v-if="achievementStore.earned.length > 0" class="mt-4">
+              <div class="fw-semibold text-xs text-uppercase mb-2" style="color: var(--text-muted); letter-spacing: 0.05em;">Huy hiệu thành tích</div>
+              <div class="d-flex flex-wrap gap-2">
+                <div v-for="b in achievementStore.earned" :key="b.id" 
+                  class="badge-item px-3 py-1 rounded-pill d-flex align-items-center gap-1" 
+                  :title="b.desc" 
+                  :style="{ backgroundColor: b.color + '15', color: b.color, border: `1px solid ${b.color}30` }">
+                  <span class="fs-6">{{ b.icon }}</span>
+                  <span class="fw-bold text-xs">{{ b.label }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -489,6 +503,9 @@ import { ref, computed, reactive } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { usePostStore } from '../stores/posts'
 import { useUserStore } from '../stores/user'
+import { useAchievementStore } from '../stores/achievements'
+import { useSettingsStore } from '../stores/settings'
+import { useFollowStore } from '../stores/follow'
 import AppLayout from '../components/AppLayout.vue'
 import PostList from '../components/PostList.vue'
 
@@ -523,6 +540,20 @@ const SocialRow = {
 const authStore = useAuthStore()
 const postStore = usePostStore()
 const userStore = useUserStore()
+const achievementStore = useAchievementStore()
+const settingsStore = useSettingsStore()
+const followStore = useFollowStore()
+
+const profileThemesMap = {
+  ocean: 'linear-gradient(135deg, #0ea5e9, #3b82f6)',
+  sunset: 'linear-gradient(135deg, #f59e0b, #e11d48)',
+  aurora: 'linear-gradient(135deg, #10b981, #0ea5e9)',
+  midnight: 'linear-gradient(135deg, #8b5cf6, #312e81)',
+}
+const currentThemeGradient = computed(() => {
+  const theme = settingsStore.settings.profileTheme
+  return theme && theme !== 'default' ? profileThemesMap[theme] : ''
+})
 
 // ── Tabs ───────────────────────────────────────────────────────────────
 const activeTab = ref('posts')
@@ -542,6 +573,7 @@ const defaultAvatarName = (name) =>
 const coverStyle = computed(() => {
   const cover = authStore.user?.cover
   if (cover) return { backgroundImage: `url('${cover}')`, backgroundSize: 'cover', backgroundPosition: 'center' }
+  if (currentThemeGradient.value) return { background: currentThemeGradient.value }
   return {}
 })
 
@@ -557,10 +589,10 @@ const userPosts = computed(() =>
 const savedPosts = computed(() => userStore.bookmarkedPosts || [])
 
 const followerCount = computed(() =>
-  authStore.user ? userStore.getFollowers(authStore.user.id).length : 0
+  authStore.user ? followStore.getFollowers(authStore.user.id).length : 0
 )
 const followingCount = computed(() =>
-  authStore.user ? userStore.getFollowing(authStore.user.id).length : 0
+  authStore.user ? followStore.getFollowing(authStore.user.id).length : 0
 )
 
 // ── Date helpers ──────────────────────────────────────────────────────
@@ -754,6 +786,19 @@ const saveProfile = async () => {
 </script>
 
 <style scoped>
+/* Edit Profile Button */
+.btn-edit-profile {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  transition: all 0.2s ease;
+}
+.btn-edit-profile:hover {
+  background-color: var(--hover-bg);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
 /* Cover edit button */
 .cover-edit-btn {
   position: absolute;

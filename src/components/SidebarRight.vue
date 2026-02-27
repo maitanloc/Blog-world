@@ -17,6 +17,23 @@
       </div>
     </div>
 
+    <!-- Daily Challenge -->
+    <div class="sidebar-card mb-3 position-relative overflow-hidden" style="border: 1px solid var(--primary);">
+      <div class="position-absolute top-0 start-0 w-100 h-100" style="background: rgba(64, 93, 230, 0.05); z-index: 0"></div>
+      <div class="position-relative z-1">
+        <div class="d-flex align-items-center gap-2 mb-2" style="color: var(--primary); font-weight: 800; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em;">
+          <i class="bi bi-stars"></i> Thử thách hôm nay
+        </div>
+        <h6 class="fw-bold mb-2">{{ challengeStore.currentChallenge.title }}</h6>
+        <p class="text-xs mb-3 text-muted lh-base">
+          {{ challengeStore.currentChallenge.desc }}
+        </p>
+        <RouterLink :to="`/create?challenge=${challengeStore.currentChallenge.id}`" class="btn btn-sm btn-primary w-100 fw-bold rounded-pill">
+          Tham gia ngay <i class="bi bi-pencil-square ms-1"></i>
+        </RouterLink>
+      </div>
+    </div>
+
     <!-- 🔥 Trending Hashtags -->
     <div class="sidebar-card mb-3">
       <div class="d-flex justify-content-between align-items-center mb-3">
@@ -71,6 +88,58 @@
       </div>
     </div>
 
+    <!-- Bảng xếp hạng Top Followed -->
+    <div class="sidebar-card mb-3" v-if="topFollowedUsers.length > 0">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-sm mb-0" style="color: var(--text-primary)">
+          <i class="bi bi-star-fill me-1" style="color: #F59E0B"></i>Top Người Theo Dõi
+        </h6>
+      </div>
+
+      <div class="d-flex flex-column gap-3">
+        <div v-for="(user, index) in topFollowedUsers" :key="user.id" class="d-flex align-items-center gap-2">
+          <span class="fw-bold text-xs flex-shrink-0" style="width: 16px; color: var(--text-muted)">{{ index + 1 }}</span>
+          <RouterLink :to="`/user/${user.id}`" class="flex-shrink-0">
+            <img :src="user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=405DE6&color=fff`" class="avatar avatar-sm avatar-ring border-0" :alt="user.name">
+          </RouterLink>
+          <div class="flex-grow-1 overflow-hidden">
+            <RouterLink :to="`/user/${user.id}`" class="text-decoration-none">
+              <div class="fw-semibold text-sm text-truncate" style="color: var(--text-primary)">{{ user.name }}</div>
+            </RouterLink>
+            <div class="text-xs text-truncate text-muted">
+              {{ user.category ? user.category + ' • ' : '' }}{{ formatNumber(user.totalFollowers) }} theo dõi
+            </div>
+          </div>
+          <RouterLink :to="`/user/${user.id}`" class="btn btn-sm btn-light fw-bold rounded-pill text-xs px-3" style="color: var(--primary)">
+            Xem
+          </RouterLink>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-card mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-sm mb-0" style="color: var(--text-primary)">
+          Lọc theo cảm xúc
+        </h6>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button
+          v-for="m in MOODS"
+          :key="m.id"
+          class="btn btn-sm rounded-pill fw-bold text-xs d-inline-flex align-items-center gap-1"
+          :style="{
+            backgroundColor: postStore.activeMood === m.id ? m.color : m.bg,
+            color: postStore.activeMood === m.id ? '#fff' : m.color,
+            border: `1px solid ${m.color}40`,
+            transition: 'all 0.2s'
+          }"
+          @click="postStore.setMoodFilter(m.id); router.push('/')"
+        >
+          {{ m.icon }} {{ m.label }}
+        </button>
+      </div>
+    </div>
+
     <!-- Footer -->
     <div class="text-xs px-1" style="color: var(--text-muted); line-height: 1.8;">
       &copy; {{ new Date().getFullYear() }} Blog World &nbsp;&bull;&nbsp;
@@ -84,10 +153,16 @@
 import { computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { usePostStore } from '../stores/posts'
+import { useChallengeStore } from '../stores/challenges'
+import { useFollowStore } from '../stores/follow'
 import { useRouter } from 'vue-router'
+import { MOODS, STORAGE_KEYS } from '../utils/constants'
+import { formatNumber } from '../utils/formatters'
 
 const authStore = useAuthStore()
 const postStore = usePostStore()
+const challengeStore = useChallengeStore()
+const followStore = useFollowStore()
 const router    = useRouter()
 
 // Trending hashtags - computed from real post data
@@ -121,6 +196,30 @@ const topContributors = computed(() => {
     map[post.authorId].count++
   }
   return Object.values(map).sort((a, b) => b.count - a.count).slice(0, 5)
+})
+
+// Top Followed Users
+const topFollowedUsers = computed(() => {
+  let allUsers = []
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.USERS)
+    if (raw) allUsers = JSON.parse(raw)
+  } catch(e){}
+
+  const usersWithFollowers = allUsers.map(u => {
+    const realFollowers = followStore.getFollowers(u.id).length
+    const total = realFollowers + (u.baseFollowers || 0)
+    return { ...u, totalFollowers: total }
+  })
+
+  // Sort descending by total followers
+  usersWithFollowers.sort((a, b) => b.totalFollowers - a.totalFollowers)
+
+  // Filter out current logged in user and take top 5
+  if (authStore.user) {
+    return usersWithFollowers.filter(u => u.id !== authStore.user.id).slice(0, 5)
+  }
+  return usersWithFollowers.slice(0, 5)
 })
 
 const rankClass = (i) => {

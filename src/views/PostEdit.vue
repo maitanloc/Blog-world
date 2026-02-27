@@ -30,9 +30,16 @@
 
         <!-- Cover image URL -->
         <div class="mb-4">
-          <label class="fw-semibold text-sm mb-1 d-block" style="color: var(--text-secondary)">URL ảnh đại diện <span class="text-muted fw-normal">(tùy chọn)</span></label>
-          <input type="url" class="form-control" v-model="formData.image" placeholder="https://..."
-            style="border-radius: var(--radius); border: 1px solid var(--border);">
+          <label class="fw-semibold text-sm mb-1 d-block" style="color: var(--text-secondary)">Ảnh đại diện bài viết (Cover) <span class="text-muted fw-normal">(tùy chọn)</span></label>
+          <div class="d-flex gap-2">
+            <input type="url" class="form-control" v-model="formData.image" placeholder="URL ảnh (https://...)" style="border-radius: var(--radius); border: 1px solid var(--border);">
+            <div class="position-relative flex-shrink-0">
+              <button tabindex="-1" class="btn btn-outline-primary w-100" style="border-radius: var(--radius); white-space: nowrap;">
+                <i class="bi bi-upload"></i> Tải ảnh lên
+              </button>
+              <input type="file" accept="image/*" @change="handleImageUpload" class="position-absolute top-0 start-0 w-100 h-100 opacity-0" style="cursor: pointer;">
+            </div>
+          </div>
         </div>
 
         <!-- Cover preview -->
@@ -93,6 +100,29 @@ watch(post, (p) => {
     tagsInput.value  = (p.tags   || []).join(', ')
   }
 }, { immediate: true })
+
+const handleImageUpload = (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    errors.general = 'Vui lòng chọn định dạng ảnh hợp lệ.'
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    errors.general = 'Dung lượng ảnh tối đa là 5MB.'
+    return
+  }
+  
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    formData.image = e.target.result
+    errors.general = ''
+  }
+  reader.onerror = () => {
+    errors.general = 'Lỗi không thể đọc tệp.'
+  }
+  reader.readAsDataURL(file)
+}
 
 const handleUpdate = async () => {
   errors.title = ''; errors.content = ''; errors.general = ''

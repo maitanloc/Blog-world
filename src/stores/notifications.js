@@ -1,6 +1,7 @@
 /**
- * Notifications Store - Enhanced with social notifications
- * Types: toast (auto-dismiss) | social (persistent, linked to posts)
+ * Notifications Store - Per-account activity notifications
+ * Each user's activities stored under their own key.
+ * Types: toast (auto-dismiss) | activity (persistent bell list)
  */
 
 import { defineStore } from 'pinia'
@@ -8,32 +9,38 @@ import { ref, computed } from 'vue'
 import * as storageService from '../services/storageService'
 import { STORAGE_KEYS, NOTIFICATION_TYPES, APP_SETTINGS } from '../utils/constants'
 
+// Get per-user storage key
+const activitiesKey = (userId) => `blog_world_activities_${userId}`
+
 export const useNotificationStore = defineStore('notifications', () => {
-    // Toast notifications (the small pop-ups)
+    // Toast notifications (small pop-ups)
     const toasts = ref([])
-
-    // Social/activity notifications (bell icon list)
+    // Social/activity notifications (bell icon list) — per current user
     const activities = ref([])
+    // Which userId is currently loaded
+    let _loadedUserId = null
 
-    // Initialize from storage
-    const init = () => {
-        activities.value = storageService.getItem('blog_world_activities', [])
-        // Clean >30 day old
+    /** Load activities for a specific user */
+    const loadForUser = (userId) => {
+        if (!userId) { activities.value = []; _loadedUserId = null; return }
+        if (_loadedUserId === String(userId)) return  // already loaded
+        _loadedUserId = String(userId)
+        const stored = storageService.getItem(activitiesKey(_loadedUserId), [])
+        // Drop entries older than 30 days
         const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
-        activities.value = activities.value.filter(n => new Date(n.createdAt).getTime() > cutoff)
-        _saveActivities()
+        activities.value = (stored || []).filter(n => new Date(n.createdAt).getTime() > cutoff)
+        _persistActivities()
     }
 
-    const _saveActivities = () => storageService.setItem('blog_world_activities', activities.value)
+    const _persistActivities = () => {
+        if (!_loadedUserId) return
+        storageService.setItem(activitiesKey(_loadedUserId), activities.value)
+    }
 
-    // ── Computed ────────────────────────────────────────────────────────
+    // ── Computed ──────────────────────────────────────────────────────
     const unreadCount = computed(() => activities.value.filter(n => !n.read).length)
 
     // ── Toast (system pop-up) notifications ───────────────────────────
-    /**
-     * @param {string} message
-     * @param {'info'|'success'|'warning'|'error'} type
-     */
     const addNotification = (message, type = NOTIFICATION_TYPES.INFO) => {
         const id = Date.now() + Math.random()
         toasts.value.unshift({ id, message, type, read: false, createdAt: new Date().toISOString() })
@@ -49,22 +56,26 @@ export const useNotificationStore = defineStore('notifications', () => {
         toasts.value = toasts.value.filter(n => n.id !== id)
     }
 
-    // Keep legacy compat
+    // Legacy compat
     const notifications = computed(() => toasts.value)
     const unreadNotifications = computed(() => toasts.value.filter(n => !n.read))
     const markAsRead = (id) => { const n = toasts.value.find(x => x.id === id); if (n) n.read = true }
-    const markAllAsRead = () => { toasts.value.forEach(n => n.read = true); activities.value.forEach(n => n.read = true); _saveActivities() }
-    const clearAll = () => { toasts.value = []; activities.value = []; _saveActivities() }
+    const markAllAsRead = () => {
+        toasts.value.forEach(n => n.read = true)
+        activities.value.forEach(n => n.read = true)
+        _persistActivities()
+    }
+    const clearAll = () => { toasts.value = []; activities.value = []; _persistActivities() }
     const clearOld = () => {}
 
     // ── Social / Activity notifications ───────────────────────────────
-    /**
-     * @param {'like'|'comment'|'share'|'friend_request'|'friend_accept'} type
-     * @param {object} opts
-     */
     const addActivity = (type, { postId = null, postTitle = '', fromUserId, fromUserName, fromUserAvatar = '', targetUserId, message = '' } = {}) => {
-        // Don't notify yourself
         if (!targetUserId || fromUserId === targetUserId) return
+
+        // Make sure target user activities are loaded
+        // (activities might be loaded for a different user — we write directly to their storage key)
+        const targetKey = activitiesKey(String(targetUserId))
+        const targetActivities = storageService.getItem(targetKey, [])
 
         const icons = {
             like:           '❤️',
@@ -94,14 +105,14 @@ export const useNotificationStore = defineStore('notifications', () => {
             fromUserId,
             fromUserName,
             fromUserAvatar,
-            targetUserId,
+            targetUserId: String(targetUserId),
             read: false,
             createdAt: new Date().toISOString(),
         }
 
         // Deduplicate: don't add same type+post+from within 1 minute
         const oneMinuteAgo = Date.now() - 60_000
-        const isDuplicate = activities.value.some(a =>
+        const isDuplicate = targetActivities.some(a =>
             a.type === type &&
             a.postId === postId &&
             a.fromUserId === fromUserId &&
@@ -109,11 +120,17 @@ export const useNotificationStore = defineStore('notifications', () => {
         )
         if (isDuplicate) return
 
-        activities.value.unshift(activity)
-        if (activities.value.length > 100) activities.value = activities.value.slice(0, 100)
-        _saveActivities()
+        targetActivities.unshift(activity)
+        if (targetActivities.length > 100) targetActivities.splice(100)
+        storageService.setItem(targetKey, targetActivities)
 
-        // Also show a toast
+        // If target user is currently logged in (viewing), update in-memory too
+        if (_loadedUserId === String(targetUserId)) {
+            activities.value = [...targetActivities]
+        }
+
+        // Show toast only to the current logged-in user (same user)
+        // We show it always as a toast — the toast is ephemeral anyway
         addNotification(activity.message, NOTIFICATION_TYPES.INFO)
 
         return activity
@@ -121,20 +138,18 @@ export const useNotificationStore = defineStore('notifications', () => {
 
     const markActivityRead = (id) => {
         const a = activities.value.find(x => x.id === id)
-        if (a) { a.read = true; _saveActivities() }
+        if (a) { a.read = true; _persistActivities() }
     }
 
     const markAllActivitiesRead = () => {
         activities.value.forEach(a => a.read = true)
-        _saveActivities()
+        _persistActivities()
     }
 
     const dismissActivity = (id) => {
         activities.value = activities.value.filter(a => a.id !== id)
-        _saveActivities()
+        _persistActivities()
     }
-
-    init()
 
     return {
         // legacy toast compat
@@ -145,6 +160,7 @@ export const useNotificationStore = defineStore('notifications', () => {
         activities,
         unreadCount,
         // actions
+        loadForUser,
         addNotification,
         dismissNotification,
         addActivity,

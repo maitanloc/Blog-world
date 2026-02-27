@@ -8,15 +8,8 @@
       </RouterLink>
 
       <!-- Search (center, desktop) -->
-      <div class="search-wrap d-none d-md-block mx-auto">
-        <i class="bi bi-search search-icon"></i>
-        <input
-          class="form-control search-input w-100"
-          type="text"
-          placeholder="Tìm kiếm bài viết..."
-          v-model="searchQuery"
-          @input="handleSearch"
-        >
+      <div class="search-wrap d-none d-md-block mx-auto flex-grow-1 d-flex justify-content-center">
+        <SmartSearch />
       </div>
 
       <!-- Right Actions -->
@@ -50,6 +43,15 @@
             <i class="bi bi-pencil-square"></i>
           </RouterLink>
 
+          <!-- Direct Message (Trạm Thư) -->
+          <RouterLink to="/messages" class="nav-icon-btn position-relative" title="Trạm thư / Tin nhắn">
+            <i class="bi" :class="$route.path === '/messages' ? 'bi-send-fill text-primary' : 'bi-send'"></i>
+            <span v-if="unreadMessages > 0" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem; padding: 0.25rem 0.4rem;">
+              {{ unreadMessages > 99 ? '99+' : unreadMessages }}
+              <span class="visually-hidden">tin nhắn chưa đọc</span>
+            </span>
+          </RouterLink>
+
           <!-- Notification -->
           <NotificationDropdown />
 
@@ -76,6 +78,11 @@
                   <i class="bi bi-person"></i> Trang cá nhân
                 </RouterLink>
               </li>
+              <li>
+                <RouterLink class="dropdown-item d-flex align-items-center gap-2 py-2" to="/settings">
+                  <i class="bi bi-gear"></i> Cài đặt tài khoản
+                </RouterLink>
+              </li>
               <li><hr class="dropdown-divider my-1"></li>
               <li>
                 <button class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger" @click="handleLogout">
@@ -97,27 +104,25 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore }  from '../stores/auth'
 import { usePostStore }  from '../stores/posts'
 import { useThemeStore } from '../stores/theme'
+import { useChatStore } from '../stores/chat'
 import NotificationDropdown from './NotificationBell.vue'
+import SmartSearch from './SmartSearch.vue'
 
 const authStore  = useAuthStore()
 const postStore  = usePostStore()
 const themeStore = useThemeStore()
+const chatStore = useChatStore()
 const router     = useRouter()
 
-const searchQuery = ref('')
-let searchTimer = null
-
-const handleSearch = () => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    postStore.setSearch(searchQuery.value)
-  }, 350)
-}
+const unreadMessages = computed(() => {
+  if (!authStore.user) return 0
+  return chatStore.unreadCount(authStore.user.id)
+})
 
 const handleLogout = () => {
   authStore.logout()
@@ -133,6 +138,19 @@ const handleLogout = () => {
   width: 36px;
   height: 36px;
   overflow: hidden;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  transition: all 0.2s ease;
+}
+.theme-toggle:hover {
+  background-color: var(--hover-bg);
+  border-color: var(--primary);
 }
 
 .toggle-icon-wrap {

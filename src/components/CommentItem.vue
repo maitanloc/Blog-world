@@ -19,7 +19,7 @@
             >{{ comment.authorName }}</RouterLink>
             <span class="text-xs" style="color: var(--text-muted)">{{ timeAgo(comment.createdAt) }}</span>
           </div>
-          <p class="mb-0 text-sm" style="color: var(--text-secondary); white-space: pre-wrap;">{{ comment.content }}</p>
+          <p class="mb-0 text-sm text-break" style="color: var(--text-secondary); white-space: pre-wrap; word-break: break-word;">{{ comment.content }}</p>
         </div>
 
         <!-- Reaction bar -->
@@ -48,6 +48,11 @@
             <i class="bi bi-reply me-1"></i>Trả lời
           </button>
 
+          <!-- Quote button -->
+          <button v-if="authStore.isAuthenticated" class="comment-action-btn" @click="$emit('quote', comment)">
+            <i class="bi bi-quote me-1"></i>Trích dẫn
+          </button>
+
           <!-- Totals -->
           <span v-if="totalReactions > 0" class="text-xs ms-auto" style="color: var(--text-muted)">
             {{ totalReactions }} cảm xúc
@@ -63,43 +68,18 @@
         {{ open ? 'Ẩn' : 'Xem' }} {{ replies.length }} trả lời
       </button>
       <div v-if="open" class="d-flex flex-column gap-2">
-        <!-- Recursive: replies do not have further replies rendered here for simplicity -->
-        <div v-for="r in replies" :key="r.id" class="d-flex gap-2" style="padding-left: 0">
-          <RouterLink :to="`/user/${r.authorId || r.userId}`" class="flex-shrink-0">
-            <img :src="r.authorAvatar || defaultAvatar(r.authorName)" class="avatar avatar-xs avatar-ring mt-1">
-          </RouterLink>
-          <div class="flex-grow-1">
-            <div class="comment-bubble">
-              <div class="d-flex align-items-baseline gap-2 mb-1">
-                <span class="fw-semibold text-xs" style="color: var(--text-primary)">{{ r.authorName }}</span>
-                <span class="text-xs" style="color: var(--text-muted)">{{ timeAgo(r.createdAt) }}</span>
-              </div>
-              <p class="mb-0 text-xs" style="color: var(--text-secondary); white-space: pre-wrap;">{{ r.content }}</p>
-            </div>
-            <!-- Emoji reactions on reply -->
-            <div class="d-flex align-items-center gap-1 mt-1 ms-1 flex-wrap">
-              <button
-                v-for="rx in getReactionList(r)"
-                :key="rx.emoji"
-                class="reaction-pill"
-                :class="{ active: getUserReaction(r) === rx.emoji }"
-                @click="$emit('react', { commentId: r.id, emoji: rx.emoji })"
-              >{{ rx.emoji }} <span>{{ rx.count }}</span></button>
-
-              <div v-if="authStore.isAuthenticated" class="position-relative">
-                <button class="reaction-add-btn" @click="replyPickerOpen = r.id" title="Thêm cảm xúc">
-                  <i class="bi bi-emoji-smile"></i>
-                </button>
-                <div v-if="replyPickerOpen === r.id" class="emoji-picker shadow">
-                  <button v-for="e in EMOJIS" :key="e" class="emoji-btn" @click="$emit('react', { commentId: r.id, emoji: e }); replyPickerOpen = null">{{ e }}</button>
-                </div>
-              </div>
-              <button v-if="authStore.isAuthenticated" class="comment-action-btn" @click="$emit('reply', r)">
-                <i class="bi bi-reply me-1"></i>Trả lời
-              </button>
-            </div>
-          </div>
-        </div>
+        <!-- Recursive replies -->
+        <CommentItem
+          v-for="reply in replies"
+          :key="reply.id"
+          :comment="reply"
+          :post-id="postId"
+          :all-comments="allComments"
+          :depth="depth + 1"
+          @reply="$emit('reply', $event)"
+          @quote="$emit('quote', $event)"
+          @react="$emit('react', $event)"
+        />
       </div>
     </div>
   </div>
@@ -108,14 +88,16 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import CommentItem from './CommentItem.vue' // Self-reference for recursion
 
 const props = defineProps({
   comment:  { type: Object,         required: true },
   replies:  { type: Array,          default: () => [] },
   postId:   { type: [String, Number], required: true },
+  allComments: { type: Array, required: true },
   depth:    { type: Number,         default: 0 },
 })
-defineEmits(['react', 'reply'])
+const emit = defineEmits(['react', 'reply', 'quote'])
 
 const EMOJIS = ['❤️', '👍', '😂', '😮', '😢', '😡']
 

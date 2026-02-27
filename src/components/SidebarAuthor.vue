@@ -37,7 +37,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useUserStore } from '../stores/user'
+import { useFollowStore } from '../stores/follow'
 
 const props = defineProps({
   authorId:     { type: [String, Number], default: null },
@@ -47,9 +47,9 @@ const props = defineProps({
   postsByAuthor:{ type: Number, default: 0  },
 })
 
-const userStore = useUserStore()
+const followStore = useFollowStore()
 
 const followerCount = computed(() =>
-  props.authorId ? userStore.getFollowers(props.authorId).length : 0
+  props.authorId ? followStore.getFollowers(props.authorId).length : 0
 )
 </script>

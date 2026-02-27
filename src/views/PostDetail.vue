@@ -25,13 +25,20 @@
     <!-- Article -->
     <article v-if="post" class="post-card mb-3">
       <div class="p-4 p-md-5">
-        <!-- Tags -->
-        <div v-if="post.tags?.length" class="d-flex flex-wrap gap-2 mb-3">
+        
+        <!-- Series Header -->
+        <SeriesHeader v-if="post.seriesId" :postId="post.id" :seriesId="post.seriesId" />
+
+        <!-- Tags & Mood -->
+        <div v-if="post.tags?.length || moodObj" class="d-flex flex-wrap gap-2 mb-3">
+          <span v-if="moodObj" :style="{ backgroundColor: moodObj.bg, color: moodObj.color }" class="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 text-sm fw-bold">
+            {{ moodObj.icon }} {{ moodObj.label }}
+          </span>
           <span v-for="tag in post.tags" :key="tag" class="tag-badge">{{ tag }}</span>
         </div>
 
         <!-- Title -->
-        <h1 class="fw-extrabold mb-4 lh-sm" style="font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--text-primary);">
+        <h1 class="fw-extrabold mb-4 lh-sm text-break" style="font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--text-primary); word-break: break-word;">
           {{ post.title }}
         </h1>
 
@@ -91,28 +98,60 @@
           <img :src="post.image" class="w-100 rounded-3 object-fit-cover" style="max-height: 420px;" :alt="post.title">
         </figure>
 
+        <!-- Spotify Embed -->
+        <SpotifyEmbed v-if="post.spotifyUrl" :url="post.spotifyUrl" />
+
         <!-- Content -->
-        <div class="post-rich-content mb-4 lh-lg" v-html="post.content"></div>
+        <div class="post-rich-content mb-4 lh-lg text-break" style="word-break: break-word;" v-html="post.content"></div>
+
+        <!-- AI Inline Result -->
+        <div v-if="aiLoading || aiResult" class="mb-4 p-4 rounded-4 position-relative" style="background: rgba(139, 92, 246, 0.05); border: 1px solid rgba(139, 92, 246, 0.2);">
+          <button v-if="!aiLoading" @click="aiResult = null; aiAction = ''" class="btn-close position-absolute top-0 end-0 m-3" aria-label="Close"></button>
+          
+          <div class="d-flex align-items-center gap-2 mb-3" style="color: var(--primary)">
+            <i class="bi bi-stars fs-4"></i>
+            <h6 class="fw-bold mb-0">AI {{ aiAction }}</h6>
+          </div>
+          
+          <div v-if="aiLoading" class="d-flex align-items-center gap-2 text-muted text-sm">
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            Đang xử lý dữ liệu, vui lòng chờ...
+          </div>
+          <div v-else class="text-sm" style="color: var(--text-secondary); white-space: pre-wrap; line-height: 1.6;">
+            {{ aiResult }}
+          </div>
+        </div>
 
         <!-- Interactions -->
         <div class="d-flex align-items-center gap-3 pt-3" style="border-top: 1px solid var(--border);">
           <!-- Like -->
           <button @click="handleLike" class="post-action-btn fs-6" :class="{ liked: isLiked }">
             <i class="bi" :class="isLiked ? 'bi-heart-fill' : 'bi-heart'"></i>
-            <span class="fw-bold">{{ post.likes || 0 }}</span>
+            <span class="fw-bold">{{ formatNumber((post.likes || 0) + (post.baseLikes || 0)) }}</span>
           </button>
 
           <!-- Comment -->
           <span class="post-action-btn" style="cursor:default;">
             <i class="bi bi-chat"></i>
-            <span class="fw-bold">{{ post.comments?.length || 0 }}</span>
+            <span class="fw-bold">{{ formatNumber((post.comments?.length || 0) + (post.baseComments || 0)) }}</span>
           </span>
 
           <!-- Share -->
-          <button class="post-action-btn fs-6 ms-auto" @click="shareOpen = true" title="Chia sẻ">
+          <button class="post-action-btn fs-6" style="margin-right: auto;" @click="shareOpen = true" title="Chia sẻ">
             <i class="bi bi-share"></i>
             <span class="fw-bold">Chia sẻ</span>
           </button>
+
+          <!-- AI Tools -->
+          <div class="dropdown">
+            <button class="post-action-btn fs-6 fw-bold" style="color: #833ab4" data-bs-toggle="dropdown">
+              <i class="bi bi-magic fs-5"></i> AI Tools
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="border-radius: 10px;">
+              <li><button class="dropdown-item small py-2" @click="handleSummarize"><i class="bi bi-text-paragraph me-2" style="color:var(--primary)"></i>Tóm tắt bài viết</button></li>
+              <li><button class="dropdown-item small py-2" @click="handleTranslate"><i class="bi bi-translate me-2" style="color:#0ea5e9"></i>Dịch sang Tiếng Anh</button></li>
+            </ul>
+          </div>
         </div>
       </div>
     </article>
@@ -120,7 +159,7 @@
     <!-- Comments Section -->
     <section v-if="post" class="post-card p-4 p-md-5 mb-3">
       <h5 class="fw-bold mb-4" style="color: var(--text-primary)">
-        Thảo luận ({{ post.comments?.length || 0 }})
+        Thảo luận ({{ formatNumber((post.comments?.length || 0) + (post.baseComments || 0)) }})
       </h5>
       <CommentSection :postId="post.id" :comments="post.comments || []" />
     </section>
@@ -176,22 +215,34 @@ import { usePostStore } from '../stores/posts'
 import { useAuthStore } from '../stores/auth'
 import { useUserStore } from '../stores/user'
 import { useNotificationStore } from '../stores/notifications'
+import { useGeminiStore } from '../stores/gemini'
+import { summarizePost, translatePost } from '../services/geminiService'
 import AppLayout from '../components/AppLayout.vue'
 import SidebarAuthor from '../components/SidebarAuthor.vue'
 import SidebarRelated from '../components/SidebarRelated.vue'
 import CommentSection from '../components/CommentSection.vue'
+import SpotifyEmbed from '../components/SpotifyEmbed.vue'
+import SeriesHeader from '../components/SeriesHeader.vue'
+import { MOODS } from '../utils/constants'
+import { formatNumber } from '../utils/formatters'
 
 const route      = useRoute()
 const postStore  = usePostStore()
 const authStore  = useAuthStore()
 const userStore  = useUserStore()
 const notifStore = useNotificationStore()
+const geminiStore= useGeminiStore()
 
 const shareOpen = ref(false)
 const copied    = ref(false)
 const sharedTo  = ref([])
 
+const aiLoading = ref(false)
+const aiResult  = ref(null)
+const aiAction  = ref('')
+
 const post = computed(() => postStore.getPostById(route.params.id))
+const moodObj = computed(() => post.value ? MOODS.find(m => m.id === post.value.mood) : null)
 
 const authorPostCount = computed(() =>
   !post.value ? 0 : postStore.allPosts.filter(p => p.authorId === post.value.authorId).length
@@ -273,6 +324,38 @@ const formatDate = (dateStr) => {
   if (diff < 3600)  return `${Math.floor(diff / 60)} phút trước`
   if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`
   return date.toLocaleDateString('vi-VN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// ─── AI Tools ─────────────────────────────────────────────────────────
+
+const handleSummarize = async () => {
+  if (!post.value) return
+  aiAction.value = 'Tóm tắt bài viết'
+  aiResult.value = null
+  aiLoading.value = true
+  try {
+    const res = await summarizePost(post.value.title, post.value.content)
+    aiResult.value = res
+  } catch (err) {
+    aiResult.value = 'Lỗi: ' + err.message
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+const handleTranslate = async () => {
+  if (!post.value) return
+  aiAction.value = 'Dịch sang Tiếng Anh'
+  aiResult.value = null
+  aiLoading.value = true
+  try {
+    const res = await translatePost(post.value.title, post.value.content, 'English')
+    aiResult.value = res
+  } catch (err) {
+    aiResult.value = 'Lỗi: ' + err.message
+  } finally {
+    aiLoading.value = false
+  }
 }
 </script>
 

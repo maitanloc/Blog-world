@@ -56,44 +56,6 @@ export const useUserStore = defineStore('user', () => {
         return idx < 0
     }
 
-    // ── Follow System ─────────────────────────────────────────────────
-    const getFollowing = (userId) => {
-        const data = storageService.getItem(STORAGE_KEYS.FOLLOWS, {})
-        return data[String(userId)] || []
-    }
-    const getFollowers = (userId) => {
-        const data = storageService.getItem(STORAGE_KEYS.FOLLOWS, {})
-        return Object.entries(data)
-            .filter(([, list]) => list.includes(String(userId)))
-            .map(([uid]) => uid)
-    }
-    const isFollowing = (targetId) => {
-        const authStore = useAuthStore()
-        if (!authStore.user) return false
-        return getFollowing(authStore.user.id).includes(String(targetId))
-    }
-    const followUser = (targetId) => {
-        const authStore = useAuthStore()
-        if (!authStore.user || String(authStore.user.id) === String(targetId)) return
-        const data = storageService.getItem(STORAGE_KEYS.FOLLOWS, {})
-        const myId = String(authStore.user.id)
-        const tid  = String(targetId)
-        if (!data[myId]) data[myId] = []
-        if (!data[myId].includes(tid)) { data[myId].push(tid); storageService.setItem(STORAGE_KEYS.FOLLOWS, data) }
-    }
-    const unfollowUser = (targetId) => {
-        const authStore = useAuthStore()
-        if (!authStore.user) return
-        const data = storageService.getItem(STORAGE_KEYS.FOLLOWS, {})
-        const myId = String(authStore.user.id)
-        const tid  = String(targetId)
-        if (data[myId]) { data[myId] = data[myId].filter(id => id !== tid); storageService.setItem(STORAGE_KEYS.FOLLOWS, data) }
-    }
-    const toggleFollow = (targetId) => {
-        if (isFollowing(targetId)) { unfollowUser(targetId); return false }
-        else { followUser(targetId); return true }
-    }
-
     // ── Friend Request System ─────────────────────────────────────────
     const _getFriendData = () => storageService.getItem(FRIENDS_KEY, { requests: [], friends: [] })
     const _saveFriendData = (data) => storageService.setItem(FRIENDS_KEY, data)
@@ -207,7 +169,6 @@ export const useUserStore = defineStore('user', () => {
         bookmarks, preferences,
         isBookmarked, bookmarkedPosts, userStats,
         toggleBookmark,
-        isFollowing, followUser, unfollowUser, toggleFollow, getFollowing, getFollowers,
         sendFriendRequest, acceptFriendRequest, rejectFriendRequest, unfriend, getFriendStatus, getMyFriends, getPendingRequests,
         getUserInfo,
         updatePreferences, loadPreferences,

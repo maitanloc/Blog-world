@@ -127,7 +127,8 @@
     :visible="showWelcome"
     :userName="welcomeName"
     :isNew="true"
-    @done="goHome"
+    :onBefore="preNavigateHome"
+    @done="showWelcome = false"
   />
 </template>
 
@@ -175,5 +176,6 @@ const handleRegister = async () => {
   }
 }
 
-const goHome = () => { showWelcome.value = false; router.push('/') }
+const preNavigateHome = () => { router.push('/') }
+const goHome = () => { showWelcome.value = false }
 </script>

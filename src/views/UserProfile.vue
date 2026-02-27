@@ -19,8 +19,8 @@
 
         <!-- Avatar + Actions -->
         <div class="px-4 pb-3">
-          <div class="d-flex justify-content-between align-items-end" style="margin-top: -48px;">
-            <div class="profile-avatar-wrap">
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="profile-avatar-wrap position-relative" style="margin-top: -48px; width: fit-content; z-index: 2;">
               <img
                 :src="profileUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profileUser.name)}&background=405DE6&color=fff&size=120`"
                 class="avatar avatar-2xl avatar-ring"
@@ -28,7 +28,7 @@
               >
             </div>
 
-            <div class="pb-2 d-flex gap-2">
+            <div class="mt-2 d-flex gap-2">
               <!-- Own profile → go to /profile -->
               <RouterLink
                 v-if="isOwnProfile"
@@ -40,6 +40,12 @@
 
               <!-- Other user → Follow button -->
               <template v-else-if="authStore.isAuthenticated">
+                <button
+                  @click="handleMessage"
+                  class="btn btn-outline-primary rounded-pill fw-bold px-3 me-2"
+                >
+                  <i class="bi bi-send me-1"></i> Nhắn tin
+                </button>
                 <button
                   @click="handleFollow"
                   class="btn rounded-pill fw-bold px-4"
@@ -60,8 +66,8 @@
           <div class="mt-3">
             <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
               <h4 class="fw-extrabold mb-0" style="color: var(--text-primary)">{{ profileUser.name }}</h4>
-              <span v-if="profileUser.jobTitle" class="badge rounded-pill text-xs fw-semibold" style="background: rgba(64,93,230,0.1); color: var(--primary);">
-                {{ profileUser.jobTitle }}
+              <span v-if="profileUser.jobTitle || profileUser.category" class="badge rounded-pill text-xs fw-semibold" style="background: rgba(64,93,230,0.1); color: var(--primary);">
+                {{ profileUser.category ? profileUser.category + ' • ' : '' }}{{ profileUser.jobTitle || 'Thành viên' }}
               </span>
             </div>
 
@@ -91,19 +97,31 @@
             </div>
 
             <!-- Stats -->
-            <div class="d-flex gap-4">
               <button @click="activeTab = 'posts'" class="border-0 bg-transparent text-center p-0">
-                <div class="fw-bold" style="color: var(--text-primary)">{{ userPosts.length }}</div>
+                <div class="fw-bold" style="color: var(--text-primary)">{{ formatNumber(userPosts.length) }}</div>
                 <div class="text-xs" style="color: var(--text-muted)">Bài viết</div>
               </button>
               <button @click="showFollowers" class="border-0 bg-transparent text-center p-0">
-                <div class="fw-bold" style="color: var(--text-primary)">{{ followerCount }}</div>
+                <div class="fw-bold" style="color: var(--text-primary)">{{ formatNumber(followerCount) }}</div>
                 <div class="text-xs" style="color: var(--text-muted)">Người theo dõi</div>
               </button>
               <button @click="showFollowingList" class="border-0 bg-transparent text-center p-0">
-                <div class="fw-bold" style="color: var(--text-primary)">{{ followingCount }}</div>
+                <div class="fw-bold" style="color: var(--text-primary)">{{ formatNumber(followingCount) }}</div>
                 <div class="text-xs" style="color: var(--text-muted)">Đang theo dõi</div>
               </button>
+
+            <!-- Achievements -->
+            <div v-if="earnedBadges.length > 0" class="mt-4">
+              <div class="fw-semibold text-xs text-uppercase mb-2" style="color: var(--text-muted); letter-spacing: 0.05em;">Huy hiệu của {{ profileUser.name }}</div>
+              <div class="d-flex flex-wrap gap-2">
+                <div v-for="b in earnedBadges" :key="b.id" 
+                  class="badge-item px-3 py-1 rounded-pill d-flex align-items-center gap-1" 
+                  :title="b.desc" 
+                  :style="{ backgroundColor: b.color + '15', color: b.color, border: `1px solid ${b.color}30` }">
+                  <span class="fs-6">{{ b.icon }}</span>
+                  <span class="fw-bold text-xs">{{ b.label }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -190,10 +208,14 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUserStore } from '../stores/user'
+import { useFollowStore } from '../stores/follow'
 import { usePostStore } from '../stores/posts'
+import { useAchievementStore } from '../stores/achievements'
+import { useChatStore } from '../stores/chat'
+import { formatNumber } from '../utils/formatters'
 import AppLayout from '../components/AppLayout.vue'
 import PostList from '../components/PostList.vue'
 
@@ -223,9 +245,13 @@ const SocialItem = {
 }
 
 const route     = useRoute()
+const router    = useRouter()
 const authStore = useAuthStore()
 const userStore = useUserStore()
+const followStore = useFollowStore()
 const postStore = usePostStore()
+const achievementStore = useAchievementStore()
+const chatStore = useChatStore()
 
 const activeTab = ref('posts')
 const tabs = [
@@ -252,16 +278,30 @@ const joinDate = computed(() => {
   return new Date(d).toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })
 })
 
-// ─── Follow System ──────────────────────────────────────────────────────
+// ─── Follow System & Badges ─────────────────────────────────────────────
 const following = ref(false)
-watch(userId, () => { following.value = userStore.isFollowing(userId.value) }, { immediate: true })
+const earnedBadges = ref([])
 
-const followerCount = computed(() => userStore.getFollowers(userId.value).length)
-const followingCount = computed(() => userStore.getFollowing(userId.value).length)
+watch(userId, () => { 
+  following.value = followStore.isFollowing(userId.value)
+  earnedBadges.value = achievementStore.getEarnedForUser(userId.value)
+}, { immediate: true })
+
+const followerCount = computed(() => {
+  const realFollowers = followStore.getFollowers(userId.value).length
+  return realFollowers + (profileUser.value?.baseFollowers || 0)
+})
+const followingCount = computed(() => followStore.getFollowing(userId.value).length)
 
 const handleFollow = () => {
-  const result = userStore.toggleFollow(userId.value)
+  const result = followStore.toggleFollow(userId.value)
   following.value = result
+}
+
+const handleMessage = () => {
+  if (!authStore.user) return
+  chatStore.findOrCreateConversation(authStore.user.id, userId.value)
+  router.push('/messages')
 }
 
 // ─── Modal Followers/Following ──────────────────────────────────────────
@@ -270,14 +310,14 @@ const modalTitle = ref('')
 const modalUsers = ref([])
 
 const showFollowers = () => {
-  const ids = userStore.getFollowers(userId.value)
+  const ids = followStore.getFollowers(userId.value)
   modalUsers.value = ids.map(id => userStore.getUserInfo(id)).filter(Boolean)
   modalTitle.value = 'Người theo dõi'
   showModal.value = true
 }
 
 const showFollowingList = () => {
-  const ids = userStore.getFollowing(userId.value)
+  const ids = followStore.getFollowing(userId.value)
   modalUsers.value = ids.map(id => userStore.getUserInfo(id)).filter(Boolean)
   modalTitle.value = 'Đang theo dõi'
   showModal.value = true

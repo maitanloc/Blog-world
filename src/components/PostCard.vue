@@ -19,10 +19,21 @@
           >
         </RouterLink>
         <div class="flex-grow-1 min-width-0">
-          <!-- Clickable Author Name → /user/:authorId -->
-          <RouterLink :to="`/user/${post.authorId}`" class="text-decoration-none">
-            <div class="fw-semibold text-sm mb-0 link-subtle" style="color: var(--text-primary)">{{ post.authorName }}</div>
-          </RouterLink>
+          <!-- Clickable Author Name & Follow Button -->
+          <div class="d-flex align-items-center gap-1">
+            <RouterLink :to="`/user/${post.authorId}`" class="text-decoration-none">
+              <span class="fw-semibold text-sm mb-0 link-subtle" style="color: var(--text-primary)">{{ post.authorName }}</span>
+            </RouterLink>
+            <span v-if="!isAuthor && authStore.isAuthenticated" class="text-muted fw-bold mx-1" style="font-size: 0.8rem">·</span>
+            <button
+              v-if="!isAuthor && authStore.isAuthenticated"
+              @click.prevent="handleFollow"
+              class="btn btn-link p-0 text-decoration-none fw-bold text-sm"
+              :style="{ color: isFollowingUser ? 'var(--text-muted)' : 'var(--primary)' }"
+            >
+              {{ isFollowingUser ? 'Đang theo dõi' : 'Theo dõi' }}
+            </button>
+          </div>
           <div class="text-xs" style="color: var(--text-muted)">{{ formatDate(post.createdAt) }}</div>
         </div>
 
@@ -54,33 +65,41 @@
         </div>
       </div>
 
+      <!-- Series Badge -->
+      <SeriesBadge v-if="post.seriesId" :postId="post.id" :seriesId="post.seriesId" />
+
       <!-- Title -->
       <RouterLink :to="`/post/${post.id}`" class="text-decoration-none">
-        <h5 class="fw-bold mb-2 line-clamp-2 hover-primary" style="color: var(--text-primary);">{{ post.title }}</h5>
+        <h5 class="fw-bold mb-2 line-clamp-2 hover-primary text-break" style="color: var(--text-primary); word-break: break-word;">{{ post.title }}</h5>
       </RouterLink>
 
+      <!-- Spotify Embed -->
+      <div v-if="post.spotifyUrl" class="mb-2">
+        <SpotifyEmbed :url="post.spotifyUrl" />
+      </div>
+
       <!-- Excerpt (from HTML content) -->
-      <p class="text-sm mb-3 line-clamp-2" style="color: var(--text-secondary); line-height: 1.6;">
+      <p class="text-sm mb-3 line-clamp-2 text-break" style="color: var(--text-secondary); line-height: 1.6; word-break: break-word;">
         {{ stripHtml(post.content) }}
       </p>
 
-      <!-- Tags -->
-      <div v-if="post.tags?.length" class="d-flex flex-wrap gap-1 mb-3">
-        <span v-for="tag in post.tags.slice(0,3)" :key="tag" class="badge-tag">{{ tag }}</span>
+      <!-- Tags & Mood -->
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <span v-if="moodObj" :style="{ backgroundColor: moodObj.bg, color: moodObj.color }" class="d-inline-flex align-items-center gap-1 rounded-pill px-2 py-1 text-xs fw-bold">
+          {{ moodObj.icon }} {{ moodObj.label }}
+        </span>
+        <span v-if="post.tags?.length" v-for="tag in post.tags.slice(0,3)" :key="tag" class="badge-tag">#{{ tag }}</span>
       </div>
 
       <!-- Actions Row -->
       <div class="d-flex align-items-center gap-3 pt-2" style="border-top: 1px solid var(--border-light);">
-        <!-- Like -->
-        <button @click="handleLike" class="post-action-btn" :class="{ 'text-danger': isLiked }">
-          <i class="bi" :class="isLiked ? 'bi-heart-fill' : 'bi-heart'"></i>
-          <span class="text-xs">{{ post.likes || 0 }}</span>
-        </button>
+        <!-- Emoji Reactions -->
+        <EmojiReactionPicker :postId="post.id" />
 
         <!-- Comment (navigate to detail) -->
         <RouterLink :to="`/post/${post.id}#comments`" class="post-action-btn">
           <i class="bi bi-chat"></i>
-          <span class="text-xs">{{ post.comments?.length || 0 }}</span>
+          <span class="text-xs">{{ formatNumber((post.comments?.length || 0) + (post.baseComments || 0)) }}</span>
         </RouterLink>
 
         <!-- Read time -->
@@ -99,10 +118,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { usePostStore } from '../stores/posts'
 import { useUserStore } from '../stores/user'
+import { useFollowStore } from '../stores/follow'
+import EmojiReactionPicker from './EmojiReactionPicker.vue'
+import SpotifyEmbed from './SpotifyEmbed.vue'
+import SeriesBadge from './SeriesBadge.vue'
+import { MOODS } from '../utils/constants'
+import { formatNumber } from '../utils/formatters'
 
 const props = defineProps({
   post: { type: Object, required: true }
@@ -112,10 +137,19 @@ const emit = defineEmits(['delete'])
 const authStore = useAuthStore()
 const postStore = usePostStore()
 const userStore = useUserStore()
+const followStore = useFollowStore()
 
-const isAuthor   = computed(() => authStore.user?.id === props.post.authorId)
-const isLiked    = computed(() => postStore.isLikedByUser(props.post.id))
+const isAuthor = computed(() => {
+  return authStore.user && String(authStore.user.id) === String(props.post.authorId)
+})
 const isBookmarked = computed(() => userStore.isBookmarked(props.post.id))
+
+const isFollowingUser = ref(followStore.isFollowing(props.post.authorId))
+const handleFollow = () => {
+  isFollowingUser.value = followStore.toggleFollow(props.post.authorId)
+}
+
+const moodObj = computed(() => props.post.mood ? MOODS.find(m => m.id === props.post.mood) : null)
 
 // Strip HTML tags for excerpt
 const stripHtml = (html) => {
@@ -138,11 +172,6 @@ const formatDate = (dateStr) => {
   if (diff < 86400) return `${Math.floor(diff / 3600)} giờ trước`
   if (diff < 604800) return `${Math.floor(diff / 86400)} ngày trước`
   return d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-const handleLike = () => {
-  if (!authStore.isAuthenticated) return
-  postStore.toggleLike(props.post.id)
 }
 
 const handleBookmark = () => {

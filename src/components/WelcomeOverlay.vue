@@ -66,6 +66,7 @@ const props = defineProps({
   visible:  { type: Boolean, default: false },
   userName: { type: String,  default: '' },
   isNew:    { type: Boolean, default: false }, // true = register, false = login
+  onBefore: { type: Function, default: null }, // called BEFORE overlay hides (to pre-navigate)
 })
 const emit = defineEmits(['done'])
 
@@ -107,7 +108,12 @@ watch(() => props.visible, (v) => {
     done.value      = true
   }, 1400)
 
-  // At 2.6s: emit done → parent navigates
+  // At 2.3s: pre-navigate (home loads BEHIND overlay so no flash)
+  setTimeout(() => {
+    if (props.onBefore) props.onBefore()
+  }, 2300)
+
+  // At 2.6s: emit done → parent can clean up showWelcome
   setTimeout(() => {
     emit('done')
   }, 2700)

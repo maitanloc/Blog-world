@@ -1,20 +1,17 @@
 <template>
-  <!-- Splash Screen -->
+  <!-- Splash Screen: only shown on first page load this session (v-show keeps RouterView in DOM) -->
   <Transition name="splash">
-    <div v-if="showSplash" class="splash-screen" aria-hidden="true">
+    <div v-show="showSplash" class="splash-screen" aria-hidden="true">
       <div class="splash-content">
-        <!-- Animated gradient ring -->
         <div class="splash-ring">
           <div class="splash-ring-inner">
             <i class="bi bi-camera2 splash-icon"></i>
           </div>
         </div>
-        <!-- Brand name -->
         <div class="splash-brand">
           <span class="splash-blog">Blog</span><span class="splash-world">World</span>
         </div>
         <p class="splash-tagline">Chia sẻ câu chuyện của bạn</p>
-        <!-- Loading dots -->
         <div class="splash-dots">
           <span></span><span></span><span></span>
         </div>
@@ -22,39 +19,60 @@
     </div>
   </Transition>
 
-  <!-- Main App -->
-  <RouterView v-slot="{ Component, route }">
-    <Transition :name="transitionName" mode="out-in">
-      <component :is="Component" :key="route.fullPath" />
+  <!-- Main App (always in DOM so it renders during splash — no white flash) -->
+  <RouterView v-slot="{ Component, route: r }">
+    <Transition :name="transitionName" :mode="transitionMode">
+      <component :is="Component" :key="r.meta.authGroup ? r.name : r.fullPath" />
     </Transition>
   </RouterView>
+
+  <!-- Global AI Assistant -->
+  <GeminiAssistant v-if="!showSplash" />
+
+  <!-- Global Achievement Toast -->
+  <AchievementToast />
 </template>
 
 <script setup>
 import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import GeminiAssistant from './components/GeminiAssistant.vue'
+import AchievementToast from './components/AchievementToast.vue'
 
-const showSplash     = ref(true)
-const transitionName = ref('page-fade')
-const route          = useRoute()
+// ── Splash: only on FIRST load this browser session ──────────────────
+const SPLASH_KEY    = 'bw_splash_shown'
+const alreadySeen   = sessionStorage.getItem(SPLASH_KEY)
+const showSplash    = ref(!alreadySeen)  // false if refreshed mid-session
 
-// Hide splash after animation
+if (!alreadySeen) {
+  // Mark so any subsequent navigations/reloads this session skip the splash
+  sessionStorage.setItem(SPLASH_KEY, '1')
+}
+
 onMounted(() => {
-  setTimeout(() => { showSplash.value = false }, 2000)
+  if (showSplash.value) {
+    setTimeout(() => { showSplash.value = false }, 1800)
+  }
 })
 
-// Pick transition based on navigation direction
-const historyLen = ref(history.length)
+// ── Page transitions ──────────────────────────────────────────────────
+const transitionName = ref('page-fade')
+const transitionMode = ref('out-in')
+const route          = useRoute()
+
 watch(route, (to, from) => {
-  const depth = (path) => path.split('/').filter(Boolean).length
-  const toDepth   = depth(to.path)
-  const fromDepth = depth(from.path)
-  if (toDepth > fromDepth) {
-    transitionName.value = 'page-slide-left'
-  } else if (toDepth < fromDepth) {
-    transitionName.value = 'page-slide-right'
+  const sameAuthGroup = to.meta.authGroup && from.meta.authGroup
+
+  if (sameAuthGroup) {
+    // Login ↔ Register: concurrent slide (no gap = no white flash)
+    const authOrder = { login: 0, 'forgot-password': 1, register: 2 }
+    const toIdx   = authOrder[to.name]   ?? 0
+    const fromIdx = authOrder[from.name] ?? 0
+    transitionName.value = toIdx >= fromIdx ? 'auth-slide-left' : 'auth-slide-right'
+    transitionMode.value = ''  // concurrent — both animate simultaneously
   } else {
-    transitionName.value = 'page-fade'
+    transitionMode.value = 'out-in'
+    transitionName.value = 'page-fade'  // always fade for non-auth; safe & no white gap
   }
 })
 </script>
@@ -70,7 +88,7 @@ watch(route, (to, from) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--bg-card, #fff);
   flex-direction: column;
 }
 
@@ -99,7 +117,7 @@ watch(route, (to, from) => {
 .splash-ring-inner {
   width: 100%; height: 100%;
   border-radius: 50%;
-  background: #fff;
+  background: var(--bg-card, #fff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,38 +191,19 @@ watch(route, (to, from) => {
 
 /* Splash exit */
 .splash-leave-active {
-  transition: opacity .5s ease, transform .5s cubic-bezier(.4,0,.2,1);
+  transition: opacity .45s ease;
+  pointer-events: none;
 }
-.splash-leave-to {
-  opacity: 0;
-  transform: scale(1.06);
-}
+.splash-leave-to { opacity: 0; }
 
 /* ═══════════════════════════════════════════════
-   PAGE TRANSITIONS
+   PAGE TRANSITIONS — pure opacity only
+   (transforms during out-in cause white-paint gaps)
 ═══════════════════════════════════════════════ */
-
-/* Fade (same-depth routes) */
 .page-fade-enter-active,
 .page-fade-leave-active {
-  transition: opacity .22s ease, transform .22s ease;
+  transition: opacity .18s ease;
 }
-.page-fade-enter-from { opacity: 0; transform: translateY(8px); }
-.page-fade-leave-to   { opacity: 0; transform: translateY(-4px); }
-
-/* Slide left (going deeper) */
-.page-slide-left-enter-active,
-.page-slide-left-leave-active {
-  transition: opacity .25s ease, transform .25s cubic-bezier(.4,0,.2,1);
-}
-.page-slide-left-enter-from { opacity: 0; transform: translateX(28px); }
-.page-slide-left-leave-to   { opacity: 0; transform: translateX(-20px); }
-
-/* Slide right (going back) */
-.page-slide-right-enter-active,
-.page-slide-right-leave-active {
-  transition: opacity .25s ease, transform .25s cubic-bezier(.4,0,.2,1);
-}
-.page-slide-right-enter-from { opacity: 0; transform: translateX(-28px); }
-.page-slide-right-leave-to   { opacity: 0; transform: translateX(20px); }
+.page-fade-enter-from,
+.page-fade-leave-to { opacity: 0; }
 </style>

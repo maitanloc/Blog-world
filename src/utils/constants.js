@@ -73,6 +73,8 @@ export const SUCCESS_MESSAGES = {
   POST_DELETED: 'Bài viết đã được xóa',
   COMMENT_ADDED: 'Đã thêm bình luận',
   DRAFT_SAVED: 'Đã lưu bản nháp',
+  STORY_CREATED: '🎉 Story đã được đăng thành công!',
+  STORY_DELETED: 'Story đã được xóa',
 }
 
 // Rate Limiting
@@ -95,6 +97,8 @@ export const STORAGE_KEYS = {
   SESSION: 'blog_world_session',
   LIKED_POSTS: 'blog_world_liked_posts',
   FOLLOWS: 'blog_world_follows',
+  STORIES: 'blog_world_stories',
+  STORY_SEEN: 'blog_world_story_seen',
 }
 
 // App Settings
@@ -130,3 +134,13 @@ export const POST_SORT_OPTIONS = {
 
 // Salt for password hashing (in production, use proper salt per user)
 export const PASSWORD_SALT = 'blog_world_secure_salt_2024'
+
+// Post Moods
+export const MOODS = [
+  { id: 'happy', icon: '😊', label: 'Vui vẻ', color: '#f59e0b', bg: '#fef3c7' },
+  { id: 'sad', icon: '😢', label: 'Buồn', color: '#3b82f6', bg: '#dbeafe' },
+  { id: 'excited', icon: '🤩', label: 'Hào hứng', color: '#10b981', bg: '#d1fae5' },
+  { id: 'chill', icon: '☕', label: 'Thư giãn', color: '#8b5cf6', bg: '#ede9fe' },
+  { id: 'creative', icon: '🎨', label: 'Sáng tạo', color: '#ec4899', bg: '#fce7f3' },
+  { id: 'tired', icon: '😫', label: 'Mệt mỏi', color: '#64748b', bg: '#f1f5f9' },
+]

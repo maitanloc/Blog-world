@@ -19,19 +19,19 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: Login,
-      meta: { guest: true }
+      meta: { guest: true, authGroup: true }
     },
     {
       path: '/register',
       name: 'register',
       component: Register,
-      meta: { guest: true }
+      meta: { guest: true, authGroup: true }
     },
     {
       path: '/forgot-password',
       name: 'forgot-password',
       component: ForgotPassword,
-      meta: { guest: true }
+      meta: { guest: true, authGroup: true }
     },
     {
        path: '/create',
@@ -62,6 +62,36 @@ const router = createRouter({
        name: 'user-profile',
        component: () => import('../views/UserProfile.vue'),
     },
+    // Search Results
+    {
+       path: '/search',
+       name: 'search',
+       component: () => import('../views/SearchResults.vue'),
+    },
+    // Direct Messaging
+    {
+       path: '/messages',
+       name: 'messages',
+       component: () => import('../views/Messages.vue'),
+       meta: { requiresAuth: true }
+    },
+    // ─── Settings ─────────────────────────────────────────────
+    {
+      path: '/settings',
+      component: () => import('../views/Settings.vue'),
+      meta: { requiresAuth: true },
+      redirect: '/settings/profile',
+      children: [
+        { path: 'profile',       name: 'settings-profile',       component: () => import('../views/settings/Profile.vue') },
+        { path: 'account',       name: 'settings-account',       component: () => import('../views/settings/Account.vue') },
+        { path: 'privacy',       name: 'settings-privacy',       component: () => import('../views/settings/Privacy.vue') },
+        { path: 'appearance',    name: 'settings-appearance',    component: () => import('../views/settings/Appearance.vue') },
+        { path: 'notifications', name: 'settings-notifications', component: () => import('../views/settings/Notifications.vue') },
+        { path: 'stats',         name: 'settings-stats',         component: () => import('../views/settings/Stats.vue') },
+        { path: 'data',          name: 'settings-data',          component: () => import('../views/settings/Data.vue') },
+        { path: 'danger',        name: 'settings-danger',        component: () => import('../views/settings/Danger.vue') },
+      ]
+    },
   ],
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
@@ -72,7 +102,7 @@ const router = createRouter({
 // Route Guard
 router.beforeEach((to, from, next) => {
     const authStore = useAuthStore()
-    
+
     if (to.meta.requiresAuth && !authStore.isAuthenticated) {
         next('/login')
     } else if (to.meta.guest && authStore.isAuthenticated) {

@@ -970,6 +970,7 @@ a {
   color: var(--text-primary);
 }
 
+
 /* Welcome overlay */
 [data-theme="dark"] .welcome-overlay {
   background: rgba(15,15,19,.97);
@@ -979,4 +980,37 @@ a {
 }
 [data-theme="dark"] .welcome-hello {
   color: var(--text-primary);
+}
+
+/* ─── AUTH GROUP transitions (Login ↔ Register) ─────────────────
+   Concurrent mode: both entering and leaving animate at same time.
+   Duration faster (180ms) for snappy tab feel.
+──────────────────────────────────────────────────────────────── */
+.auth-slide-left-enter-active,
+.auth-slide-left-leave-active,
+.auth-slide-right-enter-active,
+.auth-slide-right-leave-active {
+  transition: opacity .18s ease, transform .22s cubic-bezier(.4,0,.2,1);
+  will-change: transform, opacity;
+}
+
+/* Login → Register */
+.auth-slide-left-enter-from { opacity: 0; transform: translateX(40px); }
+.auth-slide-left-leave-to   { opacity: 0; transform: translateX(-30px); }
+.auth-slide-left-enter-to,
+.auth-slide-left-leave-from { opacity: 1; transform: translateX(0); }
+
+/* Register → Login */
+.auth-slide-right-enter-from { opacity: 0; transform: translateX(-40px); }
+.auth-slide-right-leave-to   { opacity: 0; transform: translateX(30px); }
+.auth-slide-right-enter-to,
+.auth-slide-right-leave-from { opacity: 1; transform: translateX(0); }
+
+/* Ensure html/body/app always fill full viewport height with theme background */
+html, body, #app {
+  min-height: 100dvh;
+  background-color: var(--bg);
+}
+#app {
+  overflow-x: hidden;
 }
